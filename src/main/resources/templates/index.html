@@ -1,0 +1,446 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <title>Jira Attachment Viewer</title>
+
+    <style>
+
+        body {
+            font-family: Arial, sans-serif;
+            margin: 0;
+            background-color: #f4f5f7;
+        }
+
+        .header {
+            background-color: #172b4d;
+            color: white;
+            padding: 20px;
+        }
+
+        .header h1 {
+            margin: 0;
+        }
+
+        .container {
+            width: 90%;
+            margin: 30px auto;
+        }
+
+        .upload-box {
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+        }
+
+        .upload-box input {
+            margin-right: 10px;
+        }
+
+        button {
+            background-color: #0052cc;
+            color: white;
+            border: none;
+            padding: 10px 18px;
+            border-radius: 5px;
+            cursor: pointer;
+        }
+
+        button:hover {
+            background-color: #0747a6;
+        }
+
+        .error {
+            color: red;
+            margin-top: 10px;
+        }
+
+        .file-name {
+            margin-top: 10px;
+            color: green;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            background: white;
+        }
+
+        th {
+            background-color: #172b4d;
+            color: white;
+            padding: 12px;
+            text-align: left;
+        }
+
+        td {
+            padding: 12px;
+            border-bottom: 1px solid #ddd;
+        }
+
+        .summary {
+            color: #0052cc;
+            cursor: pointer;
+            font-weight: bold;
+        }
+
+        .summary:hover {
+            text-decoration: underline;
+        }
+
+        .attachments {
+            display: none;
+            background-color: #f8f9fa;
+            padding: 15px;
+        }
+
+        .attachment {
+            display: block;
+            margin: 8px 0;
+            color: #0052cc;
+            text-decoration: none;
+        }
+
+        .attachment:hover {
+            text-decoration: underline;
+        }
+		
+		.selected-file-name {
+		    margin-left: 10px;
+		    color: #172b4d;
+		    font-weight: bold;
+		    word-break: break-all;
+		}
+		.issue-key {
+		    width: 120px;
+		    min-width: 120px;
+		    white-space: nowrap;
+		}
+		
+		.file-input {
+		    display: none;
+		}
+
+		.choose-file-button {
+		    background-color: #f0f0f0;
+		    color: #000;
+		    border: 1px solid #999;
+		    padding: 4px 8px;
+		    border-radius: 3px;
+		    cursor: pointer;
+		    margin-right: 10px;
+		}
+
+		.selected-file-name {
+		    margin-right: 10px;
+		    color: #172b4d;
+		    font-weight: bold;
+		    white-space: nowrap;
+		}
+		
+		.search-box {
+		    margin-bottom: 15px;
+		    display: flex;
+		    align-items: center;
+		    gap: 10px;
+		}
+
+		.search-box input {
+		    width: 400px;
+		    padding: 10px;
+		    border: 1px solid #ccc;
+		    border-radius: 5px;
+		    font-size: 14px;
+		}
+
+		.search-box input:focus {
+		    outline: none;
+		    border-color: #0052cc;
+		}
+
+		.search-box button {
+		    padding: 10px 18px;
+		}
+    </style>
+
+    <script>
+
+        function toggleAttachments(id) {
+
+            var element = document.getElementById(id);
+
+            if (element.style.display === "none"
+                    || element.style.display === "") {
+
+                element.style.display = "block";
+
+            } else {
+
+                element.style.display = "none";
+            }
+        }
+		
+		function showFileName() {
+
+		        var fileInput = document.getElementById("fileInput");
+		        var fileName = document.getElementById("selectedFileName");
+
+		        if (fileInput.files.length > 0) {
+
+		            fileName.textContent = fileInput.files[0].name;
+
+		        } else {
+
+		            fileName.textContent = "";
+		        }
+		    }
+			
+			function searchIssues() {
+
+			    var searchText =
+			        document.getElementById("searchInput")
+			                .value
+			                .toLowerCase()
+			                .trim();
+
+			    var rows =
+			        document.querySelectorAll(
+			            "#issuesTable > tbody > tr.issue-row"
+			        );
+
+			    var visibleCount = 0;
+
+			    rows.forEach(function(row) {
+
+			        var issueKey =
+			            row.getAttribute("data-issue-key") || "";
+
+			        var summary =
+			            row.getAttribute("data-summary") || "";
+
+			        var attachments =
+			            row.getAttribute("data-attachments") || "";
+
+			        var searchData =
+			            (issueKey + " " + summary + " " + attachments)
+			            .toLowerCase();
+
+			        var attachmentRow =
+			            document.getElementById(
+			                row.getAttribute("data-attachment-row")
+			            );
+
+			        if (searchData.includes(searchText)) {
+
+			            row.style.display = "";
+
+			            if (attachmentRow) {
+			                attachmentRow.style.display = "";
+			            }
+
+			            visibleCount++;
+
+			        } else {
+
+			            row.style.display = "none";
+
+			            if (attachmentRow) {
+			                attachmentRow.style.display = "none";
+			            }
+			        }
+
+			    });
+
+			    document.getElementById("visibleCount").textContent =
+			        visibleCount;
+			}
+
+
+			function clearSearch() {
+
+			    document.getElementById("searchInput").value = "";
+
+			    searchIssues();
+			}
+    </script>
+
+</head>
+
+<body>
+
+<div class="header">
+    <h1>Jira Attachment Viewer</h1>
+</div>
+
+<div class="container">
+
+    <!-- CSV Upload -->
+
+    <div class="upload-box">
+
+		<form method="post"
+		      action="/upload"
+		      enctype="multipart/form-data">
+
+		    <label for="fileInput" class="choose-file-button">
+		        Choose File
+		    </label>
+
+		    <input type="file"
+		           id="fileInput"
+		           name="file"
+		           accept=".csv"
+		           required
+		           class="file-input"
+		           onchange="showFileName()">
+
+		    <span id="selectedFileName"
+		          class="selected-file-name">
+		    </span>
+
+		    <button type="submit">
+		        Upload File
+		    </button>
+
+		</form>
+
+        <div class="error"
+             th:if="${error}"
+             th:text="${error}">
+        </div>
+
+        <div class="file-name"
+             th:if="${fileName}"
+             th:text="'Loaded file: ' + ${fileName}">
+        </div>
+
+    </div>
+
+
+    <!-- Jira Issues -->
+
+    <div th:if="${issues}">
+
+        <h2>
+            Jira Issues
+        </h2>
+
+        <p>
+            Total Issues:
+            <strong th:text="${#lists.size(issues)}"></strong>
+			&nbsp;&nbsp;|&nbsp;&nbsp;
+			   Showing:
+			   <strong id="visibleCount"
+			           th:text="${#lists.size(issues)}">
+			   </strong>
+        </p>
+
+		<div class="search-box">
+
+		    <input type="text"
+		           id="searchInput"
+		           placeholder="Search Issue Key, Summary, Attachment..."
+		           onkeyup="searchIssues()">
+
+		    <button type="button"
+		            onclick="clearSearch()">
+		        Clear
+		    </button>
+
+		</div>
+		
+       <table id="issuesTable">
+
+            <thead>
+
+            <tr>
+				<th>Sr. No.</th>
+				<th class="issue-key">Issue Key</th>
+                <th>Summary</th>
+                <th>Attachments</th>
+            </tr>
+
+            </thead>
+
+			<tbody>
+
+			    <th:block th:each="issue, issueStat : ${issues}">
+
+				<tr class="issue-row"
+				    th:data-issue-key="${issue.issueKey}"
+				    th:data-summary="${issue.summary}"
+				    th:data-attachments="${#strings.listJoin(issue.attachments.![fileName], ' ')}"
+				    th:data-attachment-row="'attachments-row-' + ${issueStat.index}">
+
+			            <!-- Sr. No. -->
+			            <td th:text="${issueStat.index + 1}">
+			            </td>
+
+			            <!-- Issue Key -->
+			            <td th:text="${issue.issueKey}">
+			            </td>
+
+			            <!-- Summary -->
+			            <td>
+
+			                <span class="summary"
+			                      th:onclick="'toggleAttachments(\'attachments-' + ${issueStat.index} + '\')'"
+			                      th:text="${issue.summary}">
+			                </span>
+
+			            </td>
+
+			            <!-- Attachment Count -->
+			            <td th:text="${#lists.size(issue.attachments)}">
+			            </td>
+
+			        </tr>
+
+
+			        <!-- Attachments -->
+
+			        <tr>
+
+			            <td colspan="4"
+			                class="attachments"
+			                th:id="'attachments-' + ${issueStat.index}">
+
+			                <strong>
+			                    Attachments
+			                </strong>
+
+			                <div th:if="${#lists.isEmpty(issue.attachments)}">
+
+			                    No attachments found.
+
+			                </div>
+
+			                <div th:each="attachment : ${issue.attachments}">
+
+			                    <a class="attachment"
+			                       th:text="'📎 ' + ${attachment.fileName}"
+			                       th:href="${attachment.url}"
+			                       target="_blank">
+			                    </a>
+
+			                </div>
+
+			            </td>
+
+			        </tr>
+
+			    </th:block>
+
+			</tbody>
+
+        </table>
+
+    </div>
+
+</div>
+
+</body>
+
+</html>
